@@ -1,0 +1,17 @@
+# Environment and secrets
+.env
+.venv/
+venv/
+
+# Supplied data pack and working database/audit logs
+data/
+
+# Runtime traces
+traces/
+eval/traces/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
