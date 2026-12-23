@@ -10,6 +10,7 @@ from agent.client import (
     mcp_tools_to_openai,
     open_mcp_session,
 )
+from agent.memory import get_history, save_history
 
 MAX_STEPS = 12
 
@@ -58,6 +59,7 @@ async def _run_turn(session_id: str, user: str, message: str) -> str:
 
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": _build_system_prompt(user, policy_docs)},
+            *get_history(session_id),
             {"role": "user", "content": f"[Employee {user}] {message}"},
         ]
 
@@ -72,6 +74,7 @@ async def _run_turn(session_id: str, user: str, message: str) -> str:
             messages.append(assistant_msg.model_dump(exclude_none=True))
 
             if not assistant_msg.tool_calls:
+                save_history(session_id, messages)
                 return assistant_msg.content or "No response generated."
 
             for call in assistant_msg.tool_calls:
