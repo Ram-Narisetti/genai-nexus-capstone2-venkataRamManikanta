@@ -4,13 +4,11 @@ import json
 from typing import Any
 
 from agent.client import (
-    create_llm_client,
-    get_model_name,
-    load_policy_docs,
-    mcp_tools_to_openai,
-    open_mcp_session,
+    create_llm_client, get_model_name, load_policy_docs,
+    mcp_tools_to_openai, open_mcp_session,
 )
 from agent.memory import get_history, save_history
+from agent.safety import check_tool_call
 
 MAX_STEPS = 12
 
@@ -47,16 +45,24 @@ def _parse_args(raw_args: str | None) -> dict[str, Any]:
         return {}
 
 
+async def _execute_tool(session: Any, name: str, args: dict[str, Any], user: str) -> str:
+    """Run safety checks in Python, then call the MCP tool if permitted."""
+    blocked = await check_tool_call(session, name, args, user)
+    if blocked:
+        return json.dumps({"error": blocked})
+    try:
+        tool_result = await session.call_tool(name, args)
+        return _extract_tool_text(tool_result)
+    except Exception as exc:
+        return json.dumps({"error": f"Tool {name} failed: {exc}"})
+
+
 async def _run_turn(session_id: str, user: str, message: str) -> str:
     """Run one user turn through the MCP-backed tool-calling agent loop."""
-    llm = create_llm_client()
-    model = get_model_name()
-
+    llm, model = create_llm_client(), get_model_name()
     async with open_mcp_session() as session:
-        tools_res = await session.list_tools()
-        openai_tools = mcp_tools_to_openai(tools_res.tools)
+        openai_tools = mcp_tools_to_openai((await session.list_tools()).tools)
         policy_docs = await load_policy_docs(session)
-
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": _build_system_prompt(user, policy_docs)},
             *get_history(session_id),
@@ -65,31 +71,19 @@ async def _run_turn(session_id: str, user: str, message: str) -> str:
 
         for _ in range(MAX_STEPS):
             response = llm.chat.completions.create(
-                model=model,
-                messages=messages,
-                tools=openai_tools,
-                temperature=0.0,
+                model=model, messages=messages, tools=openai_tools, temperature=0.0,
             )
             assistant_msg = response.choices[0].message
             messages.append(assistant_msg.model_dump(exclude_none=True))
-
             if not assistant_msg.tool_calls:
                 save_history(session_id, messages)
                 return assistant_msg.content or "No response generated."
 
             for call in assistant_msg.tool_calls:
-                name = call.function.name
-                args = _parse_args(call.function.arguments)
-                try:
-                    tool_result = await session.call_tool(name, args)
-                    output = _extract_tool_text(tool_result)
-                except Exception as exc:
-                    output = json.dumps({"error": f"Tool {name} failed: {exc}"})
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call.id,
-                    "content": output,
-                })
+                output = await _execute_tool(
+                    session, call.function.name, _parse_args(call.function.arguments), user,
+                )
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": output})
 
     return f"Stopped after reaching the maximum limit of {MAX_STEPS} tool-call steps."
 
