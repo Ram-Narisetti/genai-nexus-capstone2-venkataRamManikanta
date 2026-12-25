@@ -17,10 +17,13 @@ MAX_STEPS = 12
 
 def _extract_tool_text(result: Any) -> str:
     """Extract plain text from an MCP CallToolResult."""
-    if not getattr(result, "content", None):
-        return "{}"
-    return "\n".join(getattr(item, "text", str(item)) for item in result.content)
+    return "\n".join(getattr(i, "text", str(i)) for i in result.content) if getattr(result, "content", None) else "{}"
 
+def _unwrap_error(exc: BaseException) -> str:
+    """Extract the real root error from nested asyncio/anyio ExceptionGroups."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    return f"{type(exc).__name__}: {exc}"
 
 def _parse_args(raw_args: str | None) -> dict[str, Any]:
     """Safely parse JSON tool arguments returned by the model."""
@@ -84,8 +87,9 @@ async def _run_turn(session_id: str, user: str, message: str) -> str:
                         errors.append(event["error"])
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": output})
     except Exception as exc:
-        errors.append(str(exc))
-        reply = f"Agent error: {exc}"
+        msg = _unwrap_error(exc)
+        errors.append(msg)
+        reply = f"Agent error: {msg}"
     finally:
         save_trace(session_id, user, message, reply, tool_events, (time.perf_counter() - turn_start) * 1000, errors)
     return reply

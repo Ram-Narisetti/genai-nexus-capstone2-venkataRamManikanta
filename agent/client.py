@@ -12,7 +12,7 @@ from openai import OpenAI
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 load_dotenv(PROJECT_ROOT / ".env")
 
