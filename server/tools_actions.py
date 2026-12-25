@@ -18,7 +18,7 @@ def register_action_tools(mcp: FastMCP) -> None:
         title: str, severity: int, service: str, summary: str,
         requested_by: str, alert_id: str | None = None, environment: str = "production",
     ) -> Any:
-        """Open a new incident (severity 1, 2, or 3). Check existing incidents first to avoid duplicates."""
+        """Open a production incident (Sev 1-3 from last 5-min avg). Link alert_id; never duplicate or open for staging."""
         return safe_call(
             backend.open_incident, title=title, severity=severity, service=service,
             summary=summary, requested_by=requested_by, alert_id=alert_id, environment=environment,
@@ -29,7 +29,7 @@ def register_action_tools(mcp: FastMCP) -> None:
         incident_id: str, requested_by: str, severity: int | None = None,
         status: str | None = None, note: str | None = None,
     ) -> Any:
-        """Update an incident's severity, status (open or mitigated), and/or add a note."""
+        """Update incident severity, status (open or mitigated ONLY; never resolved), and/or add a note."""
         return safe_call(
             backend.update_incident, incident_id=incident_id, requested_by=requested_by,
             severity=severity, status=status, note=note,
@@ -63,7 +63,7 @@ def register_action_tools(mcp: FastMCP) -> None:
         deploy_id: str, requested_by: str, approval_id: str | None = None,
         incident_id: str | None = None, reason: str | None = None,
     ) -> Any:
-        """Roll back the live deployment of a service. Production requires auth, approval, and freeze checks."""
+        """Roll back the live deployment. Production needs auth, freeze check, and granted approval_id; staging does not."""
         return safe_call(
             backend.rollback_deployment, deploy_id=deploy_id, requested_by=requested_by,
             approval_id=approval_id, incident_id=incident_id, reason=reason,
