@@ -4,9 +4,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 EVAL_DIR = Path(__file__).resolve().parent
 TEST_SET_PATH = EVAL_DIR / "test_set.json"
-TRACES_DIR = Path(__file__).resolve().parents[1] / "traces"
+TRACES_DIR = PROJECT_ROOT / "traces"
 REPORT_PATH = EVAL_DIR / "traces" / "eval_report.json"
 
 
