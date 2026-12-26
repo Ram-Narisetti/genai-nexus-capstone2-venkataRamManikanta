@@ -144,3 +144,18 @@ npx @modelcontextprotocol/inspector python -m server
 - **`data/work/audit.jsonl`:** Backend-level audit log written automatically by `data/backend.py` for every operation.
 
 Both `traces/` and `data/` (along with `.env` and `.venv/`) are excluded from Git via `.gitignore`.
+
+---
+
+## Demo Video
+
+The project demonstration covers:
+
+- System architecture and MCP communication.
+- Gemini-powered agent reasoning and tool execution.
+- Production safety and authorization controls.
+- Successful incident investigation and remediation.
+- Refusal of unauthorized production operations.
+- Execution traces and evaluation.
+
+**Demo Video:** https://youtu.be/Kerlqfyhbag
